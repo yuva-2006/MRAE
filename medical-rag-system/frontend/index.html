@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>Medical Report Analyzer</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f6f8;
+            padding: 40px;
+            text-align: center;
+        }
+
+        .card {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            max-width: 700px;
+            margin: auto;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+
+        button:hover {
+            background: #0056b3;
+        }
+
+        #result {
+            margin-top: 25px;
+            text-align: left;
+            white-space: pre-wrap;
+        }
+
+        .loading {
+            color: orange;
+            font-weight: bold;
+        }
+
+        .error {
+            color: red;
+            font-weight: bold;
+        }
+
+        .success {
+            color: green;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h1>🩺 Medical Report Analyzer</h1>
+
+    <input type="file" id="fileInput" accept=".pdf,.png,.jpg,.jpeg" />
+    <br /><br />
+
+    <button onclick="uploadFile()">Analyze Report</button>
+
+    <div id="status"></div>
+    <div id="result"></div>
+</div>
+
+<script>
+async function uploadFile() {
+    const fileInput = document.getElementById("fileInput");
+    const statusDiv = document.getElementById("status");
+    const resultDiv = document.getElementById("result");
+
+    resultDiv.innerHTML = "";
+
+    if (!fileInput.files.length) {
+        statusDiv.innerHTML = "<p class='error'>❌ Please select a file</p>";
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append("file", fileInput.files[0]);
+
+    statusDiv.innerHTML = "<p class='loading'>⏳ Analyzing report...</p>";
+
+    try {
+        const response = await fetch(
+            "http://127.0.0.1:8000/analyze",
+            {
+                method: "POST",
+                body: formData
+            }
+        );
+
+        const data = await response.json();
+
+        statusDiv.innerHTML = "<p class='success'>✅ Analysis complete</p>";
+
+        resultDiv.innerHTML = `
+<h3>📊 Extracted Parameters</h3>
+<pre>${JSON.stringify(data.parameters, null, 2)}</pre>
+
+<h3>🧠 Explanation</h3>
+<p>${data.explanation}</p>
+
+<p><i>${data.disclaimer}</i></p>
+        `;
+
+    } catch (error) {
+        console.error(error);
+        statusDiv.innerHTML = "<p class='error'>❌ Server error</p>";
+    }
+}
+</script>
+
+</body>
+</html>
