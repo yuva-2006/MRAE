@@ -1,22 +1,50 @@
-from fastapi import FastAPI, UploadFile, File
-import shutil
 import os
+import shutil
+from pathlib import Path
 
-from backend.ocr.ocr_engine import ocr_image, ocr_pdf
-from backend.extraction.lab_parser import extract_parameters
-from backend.rag.generator import generate_explanation
+from fastapi import FastAPI, File, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 app = FastAPI(title="Medical Report RAG API")
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+FRONTEND_DIR = BASE_DIR / "frontend"
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+if FRONTEND_DIR.exists():
+    app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
 
 
 @app.get("/")
 def root():
-    return {"message": "Medical RAG API running"}
+    index_file = FRONTEND_DIR / "index.html"
+    if index_file.exists():
+        return FileResponse(index_file)
+    return JSONResponse(
+        status_code=503,
+        content={
+            "message": "Frontend is not available. Ensure medical-rag-system/frontend/index.html exists."
+        },
+    )
 
 
 @app.post("/analyze")
 async def analyze(file: UploadFile = File(...)):
     try:
+        # Lazy-load heavy dependencies to avoid startup failures when OCR models are unavailable.
+        from backend.extraction.lab_parser import extract_parameters
+        from backend.ocr.ocr_engine import ocr_image, ocr_pdf
+        from backend.rag.generator import generate_explanation
+
         os.makedirs("temp", exist_ok=True)
         path = os.path.join("temp", file.filename)
 
